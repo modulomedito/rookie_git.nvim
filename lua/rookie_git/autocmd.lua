@@ -16,7 +16,24 @@ local function redraw_gitgraph_buffers()
         local buf = vim.api.nvim_win_get_buf(win)
         if gitgraph_bufs[buf] and vim.api.nvim_win_is_valid(win) then
             vim.api.nvim_set_current_win(win)
-            pcall(require("gitgraph").draw, {}, { all = true, max_count = 5000 })
+            -- gitgraph.draw resets the cursor to the HEAD row. Preserve the
+            -- user's position/view across the redraw so it does not jump.
+            local view = vim.fn.winsaveview()
+            pcall(
+                require("gitgraph").draw,
+                {},
+                { all = true, max_count = 5000 }
+            )
+            if vim.api.nvim_win_is_valid(win) then
+                local cur_buf = vim.api.nvim_win_get_buf(win)
+                if vim.api.nvim_buf_is_valid(cur_buf) then
+                    local line_count = vim.api.nvim_buf_line_count(cur_buf)
+                    if view.lnum > line_count then
+                        view.lnum = line_count
+                    end
+                end
+                vim.fn.winrestview(view)
+            end
         end
     end
     if vim.api.nvim_win_is_valid(current_win) then
